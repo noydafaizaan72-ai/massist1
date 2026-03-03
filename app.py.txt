@@ -1,0 +1,53 @@
+from flask import Flask, request
+from twilio.twiml.messaging_response import MessagingResponse
+import csv
+import datetime
+
+app = Flask(__name__)
+
+def log_data(date, subjects, target, actual, mock, confidence, salah):
+    with open("progress.csv", "a", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow([date, subjects, target, actual, mock, confidence, salah])
+
+@app.route("/whatsapp", methods=['POST'])
+def whatsapp_reply():
+    incoming_msg = request.form.get('Body')
+    resp = MessagingResponse()
+    msg = resp.message()
+
+    try:
+        if "|" in incoming_msg:
+            parts = [x.strip() for x in incoming_msg.split("|")]
+
+            if len(parts) == 2:  # Morning plan
+                msg.body("Plan recorded. Guard your salah and execute with discipline.")
+
+            elif len(parts) == 4:  # Night report
+                actual = int(parts[0])
+                mock = parts[1]
+                confidence = int(parts[2])
+                salah = parts[3]
+
+                if actual < 6:
+                    reply = "You cannot expect success without effort. Increase discipline."
+                elif actual >= 8:
+                    reply = "Strong discipline. This is Mujahadah. Maintain."
+                else:
+                    reply = "Acceptable. Push harder tomorrow."
+
+                if salah.lower() == "n":
+                    reply += "\nFix your prayer consistency."
+
+                msg.body(reply)
+
+        else:
+            msg.body("Follow correct format strictly.")
+
+    except:
+        msg.body("Format error. Send properly.")
+
+    return str(resp)
+
+if __name__ == "__main__":
+    app.run()
